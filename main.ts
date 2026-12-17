@@ -1,42 +1,54 @@
-// The Cat's One-Line Resignation Letter — make.fun entry program.
+// Cat Resignation Letter — a formal notice, one line long.
 //
-// Writes the one-line entry to $MAKEFUN_OUTPUT_DIR/entry.txt, defaulting
-// to /output where the grader collects it. The program validates its own
-// output (single line, character and word caps from the brief) before
-// writing, and refuses to emit anything that would break the rules, so
-// repeated runs produce byte-identical output.
+// The joke lands because it reads like real HR paperwork, so the
+// program treats it that way too: strict validation first, then
+// a clean single-line file with a trailing newline.
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-const ENTRY = "Effective immediately, I resign from being ignored in the home I clearly own.";
-const MAX_CHARS = 200;
-const MAX_WORDS = 25;
-
-function normalize(text: string): string {
-  return text.replace(/\r\n?/g, '\n').replace(/[ \t]+$/g, '').trim();
+interface EntryRules {
+  maxChars: number;
+  maxWords: number;
 }
 
-function countWords(text: string): number {
-  return text.split(/\s+/).filter((w) => w.length > 0).length;
+const RULES: EntryRules = { maxChars: 180, maxWords: 25 };
+
+// The resignation itself. "Effective immediately" does the heavy
+// lifting; the ownership claim at the end is the punchline.
+const resignation =
+  "Effective immediately, I resign from being ignored in the home I clearly own.";
+
+function measure(text: string): { chars: number; words: number } {
+  return {
+    chars: text.length,
+    words: text.trim() === "" ? 0 : text.trim().split(/\s+/).length,
+  };
 }
 
-function validate(entry: string): void {
-  if (entry.length === 0) throw new Error('entry is empty');
-  if (entry.includes('\n')) throw new Error('entry must be one line');
-  if (entry.length > MAX_CHARS) {
-    throw new Error(`entry is ${entry.length} chars, over the ${MAX_CHARS} cap`);
+function enforceRules(text: string, rules: EntryRules): void {
+  const { chars, words } = measure(text);
+  if (chars === 0 || text.trim() === "") throw new Error("entry is empty");
+  if (text.includes("\n") || text.includes("\r")) {
+    throw new Error("entry must be exactly one line");
   }
-  const words = countWords(entry);
-  if (words > MAX_WORDS) {
-    throw new Error(`entry is ${words} words, over the ${MAX_WORDS} cap`);
-  }
+  if (chars > rules.maxChars) throw new Error(`too many chars: ${chars}`);
+  if (words > rules.maxWords) throw new Error(`too many words: ${words}`);
 }
 
-const entry = normalize(ENTRY);
-validate(entry);
+// Normalize spacing, then insist on formal-notice shape: it must
+// open with the effective date phrase and close with a full stop.
+const notice = resignation.trim().replace(/\s+/g, " ");
+enforceRules(notice, RULES);
+if (!notice.startsWith("Effective immediately,")) {
+  throw new Error("notice must open with its effective date");
+}
+if (!notice.endsWith(".")) throw new Error("notice must end with a full stop");
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, 'entry.txt'), `${entry}\n`, 'utf8');
-console.log(`wrote entry.txt: ${entry.length}/${MAX_CHARS} chars, ${countWords(entry)}/${MAX_WORDS} words`);
+// Output location comes from the environment when the runner sets
+// it, otherwise the conventional /output directory is used.
+const dir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+mkdirSync(dir, { recursive: true });
+writeFileSync(join(dir, "entry.txt"), notice + "\n", "utf8");
+
+const stats = measure(notice);
+console.log(`resignation filed: ${stats.chars} chars, ${stats.words} words`);
